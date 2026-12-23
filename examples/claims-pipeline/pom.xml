@@ -58,6 +58,7 @@
             </goals>
             <configuration>
               <shadedArtifactAttached>true</shadedArtifactAttached>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
               <shadedClassifierName>databricks</shadedClassifierName>
               <artifactSet>
                 <includes>
