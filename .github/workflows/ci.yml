@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:  # the release workflow runs it as its gate
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"  # the JDK of Databricks Runtime 18
+          cache: maven
+
+      - name: Build and run every test
+        run: mvn -B verify
+        env:
+          MAVEN_OPTS: -Xmx1g

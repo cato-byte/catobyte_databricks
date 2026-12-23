@@ -1,0 +1,41 @@
+# Databricks Asset Bundle: the claims example as two jobs, built from this repository.
+#   databricks bundle validate -t dev
+#   databricks bundle deploy -t dev
+#   databricks bundle run claims_pipeline -t dev
+bundle:
+  name: catobyte-claims
+
+variables:
+  schema:
+    description: Catalog and schema of the claims tables
+    default: main.claims_demo
+  spark_version:
+    description: Databricks Runtime 18 (Spark 4.1, Scala 2.13, JDK 21). List the keys with `databricks clusters spark-versions`.
+    default: 18.0.x-scala2.13
+  node_type:
+    description: Worker type (Azure by default)
+    default: Standard_D4ds_v5
+
+artifacts:
+  claims_jar:
+    type: jar
+    path: .
+    build: mvn -B -q package -DskipTests -pl examples/claims-pipeline -am
+    files:
+      - source: examples/claims-pipeline/target/catobyte-databricks-example-claims-0.1.0-databricks.jar
+
+sync:
+  include:
+    - bundle/grants.txt
+
+include:
+  - bundle/resources/*.yml
+
+targets:
+  dev:
+    mode: development
+    default: true
+  prod:
+    mode: production
+    variables:
+      schema: main.claims

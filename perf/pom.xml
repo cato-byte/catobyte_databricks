@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>co.catobyte.databricks</groupId>
+    <artifactId>catobyte-databricks-parent</artifactId>
+    <version>0.1.0</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>catobyte-databricks-perf</artifactId>
+  <name>catobyte_databricks perf</name>
+  <description>Query-plan checks, key skew, job duration and cost reports from system tables</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>co.catobyte.databricks</groupId>
+      <artifactId>catobyte-databricks-testkit</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,71 @@
+# Publish a release when a version tag is pushed.
+#
+#   git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
+#     ──► ci (all tests) ──► checks ──► Maven packages on GitHub Packages
+#                                    ──► GitHub release: jars + SHA256SUMS + CHANGELOG notes
+#
+# Checks: the tag is on main, matches the version in pom.xml, and CHANGELOG.md has notes for it.
+
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Publish packages and GitHub release
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the release
+      packages: write  # publish to GitHub Packages
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # to check the tag is on main
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Tag is on main and matches the version in pom.xml
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          version="$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout)"
+          [ "v$version" = "$GITHUB_REF_NAME" ] \
+            || { echo "::error::tag $GITHUB_REF_NAME does not match pom.xml version $version"; exit 1; }
+
+      - name: Release notes from CHANGELOG.md
+        run: tools/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+
+      - name: Publish the Maven packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mvn -B deploy -DskipTests
+
+      - name: Collect the jars and their checksums
+        run: |
+          mkdir dist
+          find . -path ./examples -prune -o -path "*/target/catobyte-databricks-*.jar" -print -exec cp {} dist/ \;
+          cd dist && sha256sum *.jar > SHA256SUMS && cat SHA256SUMS
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
