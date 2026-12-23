@@ -1,0 +1,11 @@
+# Unity Catalog grants of the claims demo, applied by the apply_grants task of the bundle.
+# One line per securable and principal:   KIND name   PRIVILEGE[, PRIVILEGE]   -> principal
+# On the objects listed here, grants that are not in this file are revoked.
+
+CATALOG main                                  USE CATALOG                -> claims-analysts
+SCHEMA  main.claims_demo                      USE SCHEMA                 -> claims-analysts
+TABLE   main.claims_demo.gold_claims_by_canton  SELECT                   -> claims-analysts
+
+SCHEMA  main.claims_demo                      USE SCHEMA, CREATE TABLE   -> claims-engineers
+TABLE   main.claims_demo.silver_claims        SELECT, MODIFY             -> claims-engineers
+TABLE   main.claims_demo.quarantine           SELECT, MODIFY             -> claims-engineers

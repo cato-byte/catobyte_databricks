@@ -1,0 +1,47 @@
+resources:
+  jobs:
+    claims_pipeline:
+      name: claims-pipeline
+      description: Bronze to silver and gold for insurance claims, built with catobyte_databricks.
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: Europe/Zurich
+        pause_status: PAUSED
+      job_clusters:
+        - job_cluster_key: claims
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type}
+            num_workers: 1
+            data_security_mode: SINGLE_USER   # JAR tasks run on dedicated access mode
+      tasks:
+        - task_key: pipeline
+          job_cluster_key: claims
+          spark_jar_task:
+            main_class_name: co.catobyte.databricks.examples.claims.ClaimsPipeline
+            parameters: ["${var.schema}"]
+          libraries:
+            - jar: ../../examples/claims-pipeline/target/catobyte-databricks-example-claims-0.1.0-databricks.jar
+
+    apply_grants:
+      name: apply-grants
+      description: Applies bundle/grants.txt to Unity Catalog (grants as code).
+      job_clusters:
+        - job_cluster_key: grants
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type}
+            num_workers: 0
+            spark_conf:
+              spark.master: "local[*]"
+            custom_tags:
+              ResourceClass: SingleNode
+            data_security_mode: SINGLE_USER
+      tasks:
+        - task_key: grants
+          job_cluster_key: grants
+          spark_jar_task:
+            main_class_name: co.catobyte.databricks.examples.claims.ApplyGrants
+            parameters: ["/Workspace${workspace.file_path}/bundle/grants.txt"]
+          libraries:
+            - jar: ../../examples/claims-pipeline/target/catobyte-databricks-example-claims-0.1.0-databricks.jar

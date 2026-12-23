@@ -1,0 +1,57 @@
+# The same pipeline for Azure DevOps: tests on every push, deployment to dev from main, to prod by
+# approval on the "prod" environment. The variable group "databricks" holds DATABRICKS_HOST,
+# DATABRICKS_CLIENT_ID and DATABRICKS_CLIENT_SECRET (secret).
+
+trigger:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: databricks
+
+stages:
+  - stage: test
+    jobs:
+      - job: maven
+        steps:
+          - task: JavaToolInstaller@0
+            inputs:
+              versionSpec: "21"
+              jdkArchitectureOption: x64
+              jdkSourceOption: PreInstalled
+          - script: mvn -B verify
+            displayName: Build and run every test
+            env:
+              MAVEN_OPTS: -Xmx1g
+
+  - ${{ each target in split('dev,prod', ',') }}:
+    - stage: deploy_${{ target }}
+      dependsOn: ${{ iif(eq(target, 'dev'), 'test', 'deploy_dev') }}
+      condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+      jobs:
+        - deployment: bundle
+          environment: ${{ target }}
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                  - task: JavaToolInstaller@0
+                    inputs:
+                      versionSpec: "21"
+                      jdkArchitectureOption: x64
+                      jdkSourceOption: PreInstalled
+                  - script: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+                    displayName: Install the Databricks CLI
+                  - script: |
+                      databricks bundle validate -t ${{ target }}
+                      databricks bundle deploy -t ${{ target }}
+                      databricks bundle run apply_grants -t ${{ target }}
+                    displayName: Deploy the bundle and apply the grants
+                    env:
+                      DATABRICKS_HOST: $(DATABRICKS_HOST)
+                      DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+                      DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)

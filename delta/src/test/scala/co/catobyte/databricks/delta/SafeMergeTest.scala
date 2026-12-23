@@ -87,4 +87,18 @@ class SafeMergeTest extends SparkSuite {
     // c1 is open, outside the filter: the merge cannot see it and inserts the row.
     assert(result.inserted == 1 && result.updated == 0)
   }
+
+  test("ignoreOlder: a late event does not overwrite a newer state, nor delete it") {
+    val table = uniqueTable("claims")
+    createTable(table, "claim_id STRING, status STRING, event_time INT", "('c1', 'paid', 5), ('c2', 'open', 5)")
+    val source = rows("claim_id, status, event_time, op", "('c1', 'review', 3, 'U'), ('c2', 'open', 4, 'D'), ('c2', 'closed', 9, 'U')")
+    val merge = SafeMerge(table, Seq("claim_id"), orderBy = Some("event_time"), ignoreOlder = true, deleteWhen = Some("s.op = 'D'"))
+
+    val result = merge.run(source)
+    assert(result.updated == 1 && result.deleted == 0)
+    assertRows(spark.table(table))(Seq("c1", "paid", 5), Seq("c2", "closed", 9))
+
+    merge.run(rows("claim_id, status, event_time, op", "('c2', 'closed', 4, 'D')"))
+    assert(spark.table(table).count() == 2)
+  }
 }

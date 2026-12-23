@@ -31,6 +31,9 @@ final class AmbiguousSourceException(message: String) extends RuntimeException(m
  *    column differs (null-safe), so files holding unchanged rows are not rewritten.
  *  - '''Full scans of the target''': `targetFilter` (on alias `t`) lets Delta prune files, for
  *    example to the partitions or dates the batch can touch.
+ *  - '''Out-of-order events''': with `ignoreOlder`, a matched row is updated or deleted only if
+ *    the source row is newer by `orderBy` (a column of both tables), so a late event never
+ *    overwrites a more recent state.
  *  - '''Concurrent writers''': conflicts are retried, see [[Retry]].
  *  - '''Deletes''': rows meeting `deleteWhen` (on alias `s`) delete the matching target row and are
  *    never inserted, as in a change feed.
@@ -45,10 +48,13 @@ final case class SafeMerge(
     updateOnlyIfChanged: Boolean = true,
     deleteWhen: Option[String] = None,
     targetFilter: Option[String] = None,
+    ignoreOlder: Boolean = false,
     maxAttempts: Int = 5,
     backoff: FiniteDuration = 1.second) {
 
   require(keys.nonEmpty, "a merge needs at least one key column")
+  require(!ignoreOlder || orderBy.exists(_.matches("[A-Za-z0-9_]+")),
+    "ignoreOlder needs orderBy to be a column of the source and the target")
 
   def run(source: DataFrame): MergeResult = {
     val spark = source.sparkSession
@@ -105,11 +111,14 @@ final case class SafeMerge(
       case conditions => conditions.mkString(" OR ")
     }
 
+    val newer = orderBy.filter(_ => ignoreOlder).map(o => s"(t.`$o` IS NULL OR s.`$o` > t.`$o`)")
+    def and(condition: String): String = newer.fold(condition)(n => s"($condition) AND $n")
+
     var builder = table.as("t").merge(source.as("s"), condition)
-    deleteWhen.foreach(when => builder = builder.whenMatched(when).delete())
+    deleteWhen.foreach(when => builder = builder.whenMatched(and(when)).delete())
     builder =
-      if (updateOnlyIfChanged) builder.whenMatched(changed).updateExpr(assignments)
-      else builder.whenMatched().updateExpr(assignments)
+      if (updateOnlyIfChanged) builder.whenMatched(and(changed)).updateExpr(assignments)
+      else builder.whenMatched(and("true")).updateExpr(assignments)
     deleteWhen match {
       case Some(when) => builder.whenNotMatched(s"NOT ($when)").insertExpr(assignments)
       case None => builder.whenNotMatched().insertExpr(assignments)

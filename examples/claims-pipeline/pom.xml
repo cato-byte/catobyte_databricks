@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>co.catobyte.databricks</groupId>
+    <artifactId>catobyte-databricks-parent</artifactId>
+    <version>0.1.0</version>
+    <relativePath>../../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>catobyte-databricks-example-claims</artifactId>
+  <name>catobyte_databricks example: insurance claims</name>
+  <description>A medallion pipeline for insurance claims built with the kit, deployed as a Databricks JAR task</description>
+
+  <properties>
+    <!-- An example: built and tested, not published. -->
+    <maven.deploy.skip>true</maven.deploy.skip>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>co.catobyte.databricks</groupId>
+      <artifactId>catobyte-databricks-delta</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>co.catobyte.databricks</groupId>
+      <artifactId>catobyte-databricks-quality</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>co.catobyte.databricks</groupId>
+      <artifactId>catobyte-databricks-perf</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>co.catobyte.databricks</groupId>
+      <artifactId>catobyte-databricks-governance</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>co.catobyte.databricks</groupId>
+      <artifactId>catobyte-databricks-testkit</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- One jar for the cluster: the kit's classes are inside, Spark and Delta are provided by the runtime. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <shadedArtifactAttached>true</shadedArtifactAttached>
+              <shadedClassifierName>databricks</shadedClassifierName>
+              <artifactSet>
+                <includes>
+                  <include>co.catobyte.databricks:*</include>
+                </includes>
+              </artifactSet>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
