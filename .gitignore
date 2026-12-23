@@ -1,0 +1,7 @@
+target/
+*.class
+.idea/
+.bsp/
+spark-warehouse/
+metastore_db/
+derby.log
